@@ -1,5 +1,5 @@
 // Asistente de demostracion para empresas de reformas. Respuestas fijas (sin IA):
-// saluda, contesta lo basico y recoge obra, pueblo, medidas, cambios y fotos.
+// saluda, contesta lo basico y recoge obra, pueblo, medidas y referencia de como lo quiere.
 // No da precios ni pone hora de visita. Se activa con DEMO_REFORMAS_NOMBRE.
 const ESPERA_MS = Number(process.env.DEMO_REFORMAS_ESPERA_MS || 2500);
 
@@ -37,9 +37,13 @@ const T = {
     encantado: 'Claro que sí, te ayudamos.',
     obra: '¿Qué quieres reformar: baño, cocina, la casa entera u otra cosa?',
     pueblo: '¿En qué pueblo es?',
-    medidas: '¿Sabes las medidas, aunque sean aproximadas? Si no, no pasa nada.',
-    detalle: (o) => `¿Qué te gustaría cambiar${o ? ` (${o})` : ''}?`,
-    fotos: '¿Me mandas unas fotos de cómo está ahora? Si no las tienes a mano, dímelo y seguimos.',
+    medidas: '¿Sabes las medidas aproximadas? Si no, no pasa nada.',
+    medidasSi: 'Dime, ¿cuánto hace de largo y de ancho, más o menos?',
+    ancho: '¿Y de ancho?', largo: '¿Y de largo?',
+    nopasa: 'Vale, no pasa nada.',
+    dim: { largo: 'de largo', ancho: 'de ancho', alto: 'de alto' },
+    referencia: (o) => `¿Tienes alguna referencia de cómo te gustaría ${o || 'que quedara'}? Puede ser una foto, un enlace o me lo cuentas.`,
+    referenciaSi: '¡Genial! Mándamela por aquí, o cuéntamelo en una frase.',
     fotoOk: (n) => (n > 1 ? `Recibidas las ${n} fotos, gracias.` : 'Recibida la foto, gracias.'),
     apunto: (l) => `Apuntado: ${l}.`,
     precio: 'El precio no te lo puedo decir yo: depende de cada obra. Te lo pasan por escrito después de la visita.',
@@ -55,8 +59,8 @@ const T = {
     despues: (e) => `Anotado, se lo paso también al equipo de ${e}.`,
     gracias: '¡A ti! Cualquier cosa, escríbeme por aquí.',
     ficha: 'DEMO · Esto es lo que recibiría la empresa',
-    campos: ['Nombre', 'Obra', 'Pueblo', 'Medidas', 'Qué quiere', 'Fotos', 'Siguiente paso'],
-    sin: 'no lo ha dicho', nose: 'no las sabe', paso: 'proponerle visita', nofotos: 'las enviará más adelante', otraObra: 'otra',
+    campos: ['Nombre', 'Obra', 'Pueblo', 'Medidas', 'Qué quiere', 'Referencia', 'Fotos', 'Siguiente paso'],
+    sin: 'no lo ha dicho', nose: 'no las sabe', paso: 'proponerle visita', refNo: 'no tiene', refLuego: 'la enviará más adelante', refFoto: 'ha enviado foto',
     reinicio: 'Conversación borrada. Escribe «hola» para empezar de nuevo.',
   },
   ca: {
@@ -64,9 +68,13 @@ const T = {
     encantado: "I tant, t'ajudem.",
     obra: 'Què vols reformar: bany, cuina, tota la casa o una altra cosa?',
     pueblo: 'A quin poble és?',
-    medidas: 'Saps les mides, encara que siguin aproximades? Si no, cap problema.',
-    detalle: (o) => `Què t'agradaria canviar${o ? ` (${o})` : ''}?`,
-    fotos: "M'envies unes fotos de com està ara? Si no les tens a mà, digue-m'ho i continuem.",
+    medidas: 'Saps les mides aproximades? Si no, cap problema.',
+    medidasSi: "Digue'm, quant fa de llarg i d'ample, més o menys?",
+    ancho: "I d'ample?", largo: 'I de llarg?',
+    nopasa: 'Cap problema.',
+    dim: { largo: 'de llarg', ancho: "d'ample", alto: "d'alt" },
+    referencia: (o) => `Tens alguna referència de com t'agradaria ${o || 'que quedés'}? Pot ser una foto, un enllaç o m'ho expliques.`,
+    referenciaSi: "Genial! Envia-me-la per aquí, o explica-m'ho en una frase.",
     fotoOk: (n) => (n > 1 ? `Rebudes les ${n} fotos, gràcies.` : 'Rebuda la foto, gràcies.'),
     apunto: (l) => `Apuntat: ${l}.`,
     precio: 'El preu no te\'l puc dir jo: depèn de cada obra. Te\'l passen per escrit després de la visita.',
@@ -82,8 +90,8 @@ const T = {
     despues: (e) => `Anotat, ho passo també a l'equip de ${e}.`,
     gracias: 'A tu! Qualsevol cosa, escriu-me per aquí.',
     ficha: "DEMO · Això és el que rebria l'empresa",
-    campos: ['Nom', 'Obra', 'Poble', 'Mides', 'Què vol', 'Fotos', 'Següent pas'],
-    sin: 'no ho ha dit', nose: 'no les sap', paso: 'proposar-li visita', nofotos: 'les enviarà més endavant', otraObra: 'una altra',
+    campos: ['Nom', 'Obra', 'Poble', 'Mides', 'Què vol', 'Referència', 'Fotos', 'Següent pas'],
+    sin: 'no ho ha dit', nose: 'no les sap', paso: 'proposar-li visita', refNo: 'no en té', refLuego: "l'enviarà més endavant", refFoto: 'ha enviat foto',
     reinicio: 'Conversa esborrada. Escriu «hola» per tornar a començar.',
   },
 };
@@ -108,15 +116,82 @@ function buscarPueblo(t, preguntado, original) {
   return null;
 }
 
-function buscarMedidas(t, preguntado) {
-  const m = t.match(/\d+([.,]\d+)?\s*(m|metros?|metres?|cm)?\s*(x|por|per)\s*\d+([.,]\d+)?(\s*(m2|m|metros?|metres?|cm)\b)?/)
-    || t.match(/\d+([.,]\d+)?\s*(m2|m²|metros?( cuadrados)?|metres?( quadrats)?|mts?|m)(?![a-z])/);
-  if (m) return m[0].trim();
-  if (preguntado) {
-    const n = t.match(/^(?:unos?|uns|como|mas o menos|aprox\.?|sobre)?\s*(\d+([.,]\d+)?)\s*(?:o asi|aprox\.?|mas o menos)?$/);
-    if (n) return `${n[1]} m²`;
+const CON_ARTICULO = {
+  baño: 'el baño', cocina: 'la cocina', suelo: 'el suelo', terraza: 'la terraza', local: 'el local', comedor: 'el comedor', 'habitación': 'la habitación',
+  bany: 'el bany', cuina: 'la cuina', terra: 'el terra', terrassa: 'la terrassa', menjador: 'el menjador', 'habitació': "l'habitació",
+};
+
+const NUMEROS = {
+  dos: 2, tres: 3, cuatro: 4, quatre: 4, cinco: 5, cinc: 5, seis: 6, sis: 6, siete: 7, set: 7, ocho: 8, vuit: 8, nueve: 9, nou: 9, diez: 10, deu: 10,
+  once: 11, onze: 11, doce: 12, dotze: 12, trece: 13, tretze: 13, catorce: 14, catorze: 14, quince: 15, quinze: 15, dieciseis: 16, dieciocho: 18, veinte: 20, vint: 20,
+  veinticinco: 25, treinta: 30, trenta: 30, cuarenta: 40, quaranta: 40, cincuenta: 50, cinquanta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100,
+};
+const coma = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+
+/** Lee largo, ancho, alto y m2 en cualquier orden. crudo = una cifra suelta con unidad ("6 metros"). resto = quedan cifras sin leer. */
+function leerMedidas(t, preguntado) {
+  const N = "(\\d+(?:[.,']\\d+)?)";
+  const U = '\\s*(cm|centimetros?|centimetres?|metros?|metres?|mts?|m)?(?![a-wyz0-9²])';
+  const DIM = '(largo|larg[oa]ria|longitud|llarg|llargada|ancho|anchura|ample|amplada|fondo|fons|alto|altura|alt|alcada)\\b';
+  const cual = (x) => (/^(alt|alc)/.test(x) ? 'alto' : /^(lar|lon|lla)/.test(x) ? 'largo' : 'ancho');
+  let r = t.replace(/\b[a-z]+\b/g, (x) => (Object.hasOwn(NUMEROS, x) ? NUMEROS[x] : x))
+    .replace(/(\d+)\s*(m|metros?|metres?)?\s+(?:y medio|y media|i mig|i mitja)\b/g, '$1,5 $2')
+    .replace(/(\d)\s*m\s*(\d{2})\b(?!\s*(x|por|per|cm))/g, '$1,$2 m');
+  const d = {};
+  const valor = (n, u) => { const v = parseFloat(n.replace(/[,']/, '.')); return /^c/.test(u || '') || (!u && v >= 50) ? v / 100 : v; };
+  const pon = (k, v) => { if (d[k]) d[k === 'largo' ? 'ancho' : 'largo'] ??= v; else d[k] = v; };
+
+  r = r.replace(new RegExp(`${N}\\s*(?:m2|m²|mts?2|(?:metros?|metres?|m) (?:cuadrad|quadrat)[a-z]*)`, 'g'), (_, n) => { d.area = (d.area || 0) + parseFloat(n.replace(/[,']/, '.')); return ' # '; });
+  const cifra = r.search(/\d/);
+  const etiqueta = r.search(new RegExp(`\\b${DIM}`));
+  if (etiqueta >= 0 && cifra >= 0) {
+    if (etiqueta < cifra) r = r.replace(new RegExp(`\\b${DIM}(?:\\s*(?::|=|de|son|es|hace|fa|mide|tiene|te|unos|uns|como|aprox\\.?|mas o menos))*\\s*${N}${U}`, 'g'), (_, k, n, u) => { pon(cual(k), valor(n, u)); return ' # '; });
+    else r = r.replace(new RegExp(`${N}${U}\\s*(?:mas o menos |aprox\\.? )?(?:de |d')?\\s*${DIM}`, 'g'), (_, n, u, k) => { pon(cual(k), valor(n, u)); return ' # '; });
   }
-  return null;
+  const sep = preguntado ? '\\s*(?:x|\\*|por|per|y|i|,|\\s)\\s*(?:unos |uns )?' : '\\s*(?:x|\\*|por|per)\\s*';
+  if (!d.largo && !d.ancho) {
+    r = r.replace(new RegExp(`${N}${U}${sep}${N}${U}(?:\\s*(?:x|\\*|por|per)\\s*${N}${U})?`), (_, a, ua, b, ub, c, uc) => {
+      d.largo = valor(a, ua || ub); d.ancho = valor(b, ub || ua); if (c) d.alto = valor(c, uc || ub); d.par = true; return ' # ';
+    });
+  }
+  if (!d.largo && !d.ancho && !d.area) {
+    r = r.replace(new RegExp(`${N}\\s*(cm|metros?|metres?|mts?|m)(?![a-z0-9²])`), (m) => { d.crudo = m.trim(); return ' # '; });
+    if (!d.crudo && preguntado) r = r.replace(new RegExp(N), (n) => { d.suelto = parseFloat(n.replace(/[,']/, '.')); return ' # '; });
+  }
+  d.resto = /\d/.test(r);
+  return d.largo || d.ancho || d.alto || d.area || d.crudo || d.suelto ? d : null;
+}
+
+function escribirMedidas(m, L) {
+  const lados = m.par
+    ? [m.largo, m.ancho].map(coma).join(' × ') + ' m'
+    : ['largo', 'ancho'].filter((k) => m[k]).map((k) => `${coma(m[k])} m ${L.dim[k]}`).join(' × ');
+  const sup = m.area ? `${coma(m.area)} m²` : m.largo && m.ancho ? `${coma(m.largo * m.ancho)} m²` : '';
+  const base = lados ? lados + (sup ? ` (${sup})` : '') : sup || m.crudo || '';
+  return [base, m.alto ? `${coma(m.alto)} m ${L.dim.alto}` : ''].filter(Boolean).join(', ');
+}
+
+/** Suma lo que acaba de decir a lo que ya habia. Devuelve true si ha cambiado algo. */
+function apuntarMedidas(d, t, original, pre, L) {
+  const lado = pre === 'ancho' || pre === 'largo' ? pre : null;
+  const n = leerMedidas(t, pre === 'medidas' || Boolean(lado));
+  if (!n) return false;
+  const m = d.m || {};
+  const antes = d.medidas;
+  const unico = n.suelto || (n.crudo ? parseFloat(n.crudo.replace(',', '.')) / (/cm/.test(n.crudo) ? 100 : 1) : 0);
+  if (lado && unico) m[lado] = unico;
+  else if (n.par || n.area) Object.assign(m, { largo: n.largo, ancho: n.ancho, area: n.area, par: n.par, crudo: null }, n.alto ? { alto: n.alto } : {});
+  else if (n.largo || n.ancho || n.alto) {
+    // "3 metros" y, en otro mensaje, "y 5 de ancho": son los dos lados.
+    if (m.crudo && !/cm/.test(m.crudo) && Boolean(n.largo) !== Boolean(n.ancho)) m[n.largo ? 'ancho' : 'largo'] = parseFloat(m.crudo.replace(',', '.'));
+    for (const k of ['largo', 'ancho', 'alto']) if (n[k]) m[k] = n[k];
+    m.par = false; m.crudo = null; m.area = null;
+  } else if (n.crudo) { if (d.medidas) return false; m.crudo = n.crudo; } else if (n.suelto) m.area = n.suelto;
+  d.m = m;
+  // Si ha dado mas cifras de las que se entienden, se guarda la frase entera: no se pierde nada.
+  d.medidas = n.resto && pre === 'medidas' ? original.replace(/\s+/g, ' ').slice(0, 160) : escribirMedidas(m, L);
+  if (n.resto) d.ladoNo = true;
+  return d.medidas !== antes;
 }
 
 function buscarNombre(original) {
@@ -134,16 +209,16 @@ function siguiente(s) {
   if (!d.obra) return 'obra';
   if (!d.pueblo) return 'pueblo';
   if (!d.medidas) return 'medidas';
-  if (!d.detalle) return 'detalle';
-  if (!d.fotos && !d.sinFotos) return 'fotos';
+  if (d.m && !d.m.area && !d.ladoNo && Boolean(d.m.largo) !== Boolean(d.m.ancho)) return d.m.largo ? 'ancho' : 'largo';
+  if (!d.referencia) return 'referencia';
   return null;
 }
 
 function ficha(s) {
   const t = T[s.lang];
   const d = s.d;
-  const v = [d.nombre || t.sin, mayus(d.obra), d.pueblo, d.medidas, d.detalle, d.fotos ? String(d.fotos) : t.nofotos, t.paso];
-  return `📋 *${t.ficha}*\n\n${t.campos.map((c, i) => `*${c}:* ${v[i]}`).join('\n')}`;
+  const v = [d.nombre || t.sin, mayus(d.obra), d.pueblo, d.medidas, d.detalle, d.referencia, d.fotos ? String(d.fotos) : null, t.paso];
+  return `📋 *${t.ficha}*\n\n${t.campos.map((c, i) => (v[i] ? `*${c}:* ${v[i]}` : null)).filter(Boolean).join('\n')}`;
 }
 
 /** Recibe los mensajes seguidos de una persona y devuelve los textos de respuesta. */
@@ -176,8 +251,13 @@ function responder(clave, mensajes, empresa) {
     const halladas = (hall[0] === OBRAS[0] ? [hall[0]] : hall).map((o) => (s.lang === 'ca' ? o[2] : o[1]));
     if (halladas.length) { d.obra = halladas.slice(0, 3).join(s.lang === 'ca' ? ' i ' : ' y '); apuntado.push(d.obra); }
   }
+  if (d.pueblo && pre !== 'pueblo' && /\b(no|perdona?|perdon|en realidad|mejor dicho|equivocado|equivocat)\b/.test(t)) {
+    const otro = PUEBLOS.find((p) => p !== d.pueblo && new RegExp(`\\b${llano(p)}\\b`).test(t));
+    if (otro) { d.pueblo = otro; apuntado.push(otro); }
+  }
   if (!d.pueblo && t) { d.pueblo = buscarPueblo(t, pre === 'pueblo', original); if (d.pueblo) apuntado.push(d.pueblo); }
-  if (!d.medidas && t) { d.medidas = buscarMedidas(t, pre === 'medidas'); if (d.medidas) apuntado.push(d.medidas); }
+  if (t && !s.fin && pre !== 'referencia' && apuntarMedidas(d, t, original, pre, L)) apuntado.push(d.medidas);
+  else if (t && !s.fin && pre === 'referencia' && /\d\s*(m|metros?|metres?)?\s*(de|d')?\s*(largo|ancho|alto|llarg|ample|alt)\b/.test(t) && apuntarMedidas(d, t, original, null, L)) apuntado.push(d.medidas);
   if (nFotos) { d.fotos += nFotos; partes.push(L.fotoOk(nFotos)); }
 
   // Dudas
@@ -192,14 +272,26 @@ function responder(clave, mensajes, empresa) {
 
   // Respuestas a la ultima pregunta
   const resto = original.split(/(?<=[.?!\n,])/).filter((f) => !/\?|¿/.test(f)).join(' ').replace(/\s+/g, ' ').trim();
-  if (dudas.length && pre === 'detalle' && !d.detalle && resto.length > 8) d.detalle = resto.slice(0, 200);
-  if (!d.detalle && pre !== 'detalle' && /\b(cambiar|canviar|quitar|treure|poner|posar|tirar|renovar|ampliar)\b/.test(t) && t.split(' ').length >= 4) d.detalle = resto.slice(0, 200) || null;
+  if (dudas.length && pre === 'referencia' && !d.referencia && resto.length > 8) d.referencia = resto.slice(0, 200);
+  if (!d.detalle && pre !== 'referencia' && /\b(cambiar|canviar|quitar|treure|poner|posar|tirar|renovar|ampliar)\b/.test(t) && t.split(' ').length >= 5) d.detalle = resto.slice(0, 200) || null;
+  const afirma = /^(si|claro|vale|ok|tengo|tinc|por supuesto|es clar)\b/.test(t) && t.split(' ').length <= 4;
+  let otraPregunta = null;
+  if (pre === 'referencia' && nFotos && !d.referencia) d.referencia = textos.length ? original.replace(/\s+/g, ' ').slice(0, 200) : L.refFoto;
   const negativa = /\b(no|ni idea|luego|despues|mas tarde|ahora no|despres|mes tard|manana|dema)\b/.test(t);
   let entendido = apuntado.length > 0 || dudas.length > 0 || nFotos > 0 || !s.saludado || /\b(reforma|obra|hola|buenas|bon dia|vale|ok|si)/.test(t);
   if (t && !dudas.length) {
-    if (pre === 'medidas' && !d.medidas && negativa) { d.medidas = L.nose; entendido = true; }
-    else if (pre === 'detalle' && !d.detalle) { d.detalle = original.replace(/\s+/g, ' ').slice(0, 200); entendido = true; }
-    else if (pre === 'fotos' && !d.fotos) { d.sinFotos = true; entendido = true; }
+    const corta = t.split(' ').length <= 8 && !/\b(pero|algo|estilo|estil|como|com)\b/.test(t);
+    if (pre === 'medidas' && !d.medidas && negativa) { d.medidas = L.nose; partes.push(L.nopasa); entendido = true; }
+    else if (pre === 'medidas' && !d.medidas && afirma) { otraPregunta = L.medidasSi; entendido = true; }
+    else if ((pre === 'ancho' || pre === 'largo') && !d.m[pre]) { d.ladoNo = true; partes.push(L.nopasa); entendido = true; }
+    else if (pre === 'referencia' && !d.referencia && !nFotos && !apuntado.length) {
+      entendido = true;
+      if (corta && /\b(ahora|ara)\b/.test(t) && !/\bno\b/.test(t)) otraPregunta = L.referenciaSi;
+      else if (corta && /\b(luego|despues|mas tarde|manana|despres|mes tard|dema)\b/.test(t)) { d.referencia = L.refLuego; partes.push(L.nopasa); }
+      else if (corta && /^(pues |de momento |la verdad es que )?(no|ninguna|ningun|nada|cap|ni idea|todavia no|aun no|encara no)\b/.test(t)) { d.referencia = L.refNo; partes.push(L.nopasa); }
+      else if (afirma) otraPregunta = L.referenciaSi;
+      else d.referencia = original.replace(/\s+/g, ' ').slice(0, 200);
+    }
     else if (pre === 'obra' && !d.obra && s.intentos.obra >= 2) { d.obra = original.slice(0, 80); entendido = true; }
     else if (pre === 'pueblo' && !d.pueblo && s.intentos.pueblo >= 2) { d.pueblo = original.slice(0, 60); entendido = true; }
     else if (pre === 'medidas' && !d.medidas && s.intentos.medidas >= 2) { d.medidas = original.slice(0, 60); entendido = true; }
@@ -230,7 +322,7 @@ function responder(clave, mensajes, empresa) {
   }
   s.preguntado = q;
   s.intentos[q] = (s.intentos[q] || 0) + 1;
-  partes.push(q === 'detalle' ? L.detalle(d.obra) : L[q]);
+  partes.push(otraPregunta || (q === 'referencia' ? L.referencia(CON_ARTICULO[d.obra]) : L[q]));
   return [partes.join('\n\n')];
 }
 

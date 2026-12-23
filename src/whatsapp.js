@@ -83,9 +83,9 @@ async function comprobarNumeros(ids) {
   for (const id of ids) {
     try {
       const { data } = await client.get(`/${id}`, {
-        params: { fields: 'display_phone_number,verified_name,quality_rating' },
+        params: { fields: 'display_phone_number,verified_name,quality_rating,status,platform_type,code_verification_status' },
       });
-      console.log(`WhatsApp OK: ${data.display_phone_number} (${data.verified_name}), calidad ${data.quality_rating}`);
+      console.log(`WhatsApp OK: ${data.display_phone_number} (${data.verified_name}), calidad ${data.quality_rating}, estado ${data.status}, plataforma ${data.platform_type}, codigo ${data.code_verification_status}`);
     } catch (err) {
       const e = err.response?.data?.error;
       console.error(`WhatsApp SIN ACCESO (${id}): ${e ? `${e.code} ${e.message}` : err.message}`);
@@ -93,4 +93,30 @@ async function comprobarNumeros(ids) {
   }
 }
 
-module.exports = { comprobarNumeros, sendTextMessage, sendListMessage, sendButtonMessage, sendMessage };
+/**
+ * Diagnostico y primer mensaje: DEMO_ABRIR_CHAT="idCuenta:telefono" deja en el log las apps
+ * suscritas y las plantillas, y manda hello_world a ese telefono para abrirle el chat.
+ * Se envia en cada arranque: quitar la variable despues de usarla.
+ */
+async function abrirChat(phoneNumberId, valor) {
+  const [cuenta, telefono] = valor.split(':');
+  const motivo = (err) => JSON.stringify(err.response?.data?.error || err.message);
+  try {
+    const { data } = await client.get(`/${cuenta}/subscribed_apps`);
+    console.log('WhatsApp apps suscritas:', (data.data || []).map((a) => a.whatsapp_business_api_data?.name).join(', ') || 'ninguna');
+  } catch (err) { console.error('WhatsApp apps suscritas, error:', motivo(err)); }
+  try {
+    const { data } = await client.get(`/${cuenta}/message_templates`, { params: { fields: 'name,language,status' } });
+    console.log('WhatsApp plantillas:', (data.data || []).map((t) => `${t.name}/${t.language}/${t.status}`).join(', ') || 'ninguna');
+  } catch (err) { console.error('WhatsApp plantillas, error:', motivo(err)); }
+  if (!telefono) return;
+  try {
+    await client.post(`/${phoneNumberId}/messages`, {
+      messaging_product: 'whatsapp', to: telefono, type: 'template',
+      template: { name: 'hello_world', language: { code: 'en_US' } },
+    });
+    console.log('WhatsApp primer mensaje aceptado por Meta');
+  } catch (err) { console.error('WhatsApp primer mensaje, error:', motivo(err)); }
+}
+
+module.exports = { abrirChat, comprobarNumeros, sendTextMessage, sendListMessage, sendButtonMessage, sendMessage };

@@ -72,6 +72,10 @@ async function processWebhookPayload(body) {
     for (const change of changes) {
       const value = change.value || {};
       const messages = value.messages || [];
+      for (const st of value.statuses || []) {
+        if (st.status === 'failed') console.error('WhatsApp no entregado:', JSON.stringify(st.errors));
+      }
+      if (messages.length) console.log(`WhatsApp recibido: ${messages.length} (${messages.map((m) => m.type).join(', ')})`);
       if (messages.length === 0) continue;
 
       const phoneNumberId = value.metadata?.phone_number_id;
@@ -116,5 +120,7 @@ app.get('/', (req, res) => {
 
 app.listen(config.port, () => {
   console.log(`Servidor escuchando en el puerto ${config.port}`);
-  whatsapp.comprobarNumeros([...new Set(negocios.getAll().map((n) => n.phoneNumberId))]);
+  const ids = [...new Set(negocios.getAll().map((n) => n.phoneNumberId))];
+  whatsapp.comprobarNumeros(ids);
+  if (process.env.DEMO_ABRIR_CHAT) whatsapp.abrirChat(ids[0], process.env.DEMO_ABRIR_CHAT);
 });

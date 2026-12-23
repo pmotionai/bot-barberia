@@ -101,6 +101,17 @@ async function comprobarNumeros(ids) {
 async function abrirChat(phoneNumberId, valor) {
   const [cuenta, telefono] = valor.split(':');
   const motivo = (err) => JSON.stringify(err.response?.data?.error || err.message);
+  // Un numero recien pedido hay que activarlo (PIN de 6 cifras en WHATSAPP_PIN) y suscribir la app a su cuenta.
+  if (process.env.WHATSAPP_PIN) {
+    try {
+      await client.post(`/${phoneNumberId}/register`, { messaging_product: 'whatsapp', pin: process.env.WHATSAPP_PIN });
+      console.log('WhatsApp numero activado');
+    } catch (err) { console.error('WhatsApp activar numero, error:', motivo(err)); }
+  }
+  try {
+    await client.post(`/${cuenta}/subscribed_apps`);
+    console.log('WhatsApp app suscrita a la cuenta');
+  } catch (err) { console.error('WhatsApp suscribir app, error:', motivo(err)); }
   try {
     const { data } = await client.get(`/${cuenta}/subscribed_apps`);
     console.log('WhatsApp apps suscritas:', (data.data || []).map((a) => a.whatsapp_business_api_data?.name).join(', ') || 'ninguna');

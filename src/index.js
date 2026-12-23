@@ -75,7 +75,10 @@ async function processWebhookPayload(body) {
       if (messages.length === 0) continue;
 
       const phoneNumberId = value.metadata?.phone_number_id;
-      const negocio = phoneNumberId ? negocios.findByPhoneNumberId(phoneNumberId) : null;
+      // En la demo de reformas contesta desde el numero que recibe, sea cual sea.
+      const negocio = DEMO_REFORMAS && phoneNumberId
+        ? { phoneNumberId }
+        : phoneNumberId ? negocios.findByPhoneNumberId(phoneNumberId) : null;
 
       if (!negocio) {
         console.error(

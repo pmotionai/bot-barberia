@@ -78,4 +78,19 @@ async function sendMessage(phoneNumberId, to, spec) {
   return sendTextMessage(phoneNumberId, to, spec.text);
 }
 
-module.exports = { sendTextMessage, sendListMessage, sendButtonMessage, sendMessage };
+/** Al arrancar, deja en el log si Meta sigue aceptando el acceso y que numero es. */
+async function comprobarNumeros(ids) {
+  for (const id of ids) {
+    try {
+      const { data } = await client.get(`/${id}`, {
+        params: { fields: 'display_phone_number,verified_name,quality_rating' },
+      });
+      console.log(`WhatsApp OK: ${data.display_phone_number} (${data.verified_name}), calidad ${data.quality_rating}`);
+    } catch (err) {
+      const e = err.response?.data?.error;
+      console.error(`WhatsApp SIN ACCESO (${id}): ${e ? `${e.code} ${e.message}` : err.message}`);
+    }
+  }
+}
+
+module.exports = { comprobarNumeros, sendTextMessage, sendListMessage, sendButtonMessage, sendMessage };

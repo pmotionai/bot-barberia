@@ -4,6 +4,10 @@ const config = require('./config');
 const whatsapp = require('./whatsapp');
 const conversation = require('./conversation');
 const negocios = require('./negocios');
+const reformas = require('./reformas');
+
+// Si esta variable tiene nombre, el numero de prueba contesta como esa empresa de reformas.
+const DEMO_REFORMAS = (process.env.DEMO_REFORMAS_NOMBRE || '').trim();
 
 const app = express();
 
@@ -82,6 +86,14 @@ async function processWebhookPayload(body) {
       }
 
       for (const message of messages) {
+        if (DEMO_REFORMAS) {
+          if (['text', 'interactive', 'image', 'audio', 'document', 'video'].includes(message.type)) {
+            reformas.recibir(message, DEMO_REFORMAS, (r) =>
+              whatsapp.sendMessage(negocio.phoneNumberId, message.from, r)
+            );
+          }
+          continue;
+        }
         if (message.type !== 'text' && message.type !== 'interactive') continue;
 
         const from = message.from;
@@ -101,4 +113,5 @@ app.get('/', (req, res) => {
 
 app.listen(config.port, () => {
   console.log(`Servidor escuchando en el puerto ${config.port}`);
+  whatsapp.comprobarNumeros([...new Set(negocios.getAll().map((n) => n.phoneNumberId))]);
 });

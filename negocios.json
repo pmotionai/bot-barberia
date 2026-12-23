@@ -3,7 +3,7 @@
     {
       "id": "nagai-perruqueria",
       "nombre": "Nagai Perruqueria",
-      "phoneNumberId": "1270395019495649",
+      "phoneNumberId": "1592439493948947",
       "timezone": "Europe/Madrid",
       "horario": {
         "horarioPorDia": {
@@ -79,7 +79,7 @@
     {
       "id": "hm-studio",
       "nombre": "HM Studio",
-      "phoneNumberId": "1270395019495649",
+      "phoneNumberId": "1592439493948947",
       "timezone": "Europe/Madrid",
       "horario": {
         "horarioPorDia": {
@@ -266,7 +266,7 @@
     {
       "id": "barber-paris",
       "nombre": "Barber Paris",
-      "phoneNumberId": "1270395019495649",
+      "phoneNumberId": "1592439493948947",
       "timezone": "Europe/Madrid",
       "horario": {
         "horarioPorDia": {

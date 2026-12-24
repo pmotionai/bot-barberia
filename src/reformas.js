@@ -36,6 +36,8 @@ const T = {
     hola: (e, n) => `¡Hola${n ? `, ${n}` : ''}! Soy el asistente de ${e}. 👋`,
     encantado: 'Claro que sí, te ayudamos.',
     obra: '¿Qué quieres reformar: baño, cocina, la casa entera u otra cosa?',
+    nombre: '¿Cómo te llamas?',
+    encantadoDe: (n) => `Encantado, ${n}.`,
     pueblo: '¿En qué pueblo es?',
     medidas: '¿Sabes las medidas aproximadas? Si no, no pasa nada.',
     medidasSi: 'Dime, ¿cuánto hace de largo y de ancho, más o menos?',
@@ -67,6 +69,8 @@ const T = {
     hola: (e, n) => `Hola${n ? `, ${n}` : ''}! Soc l'assistent de ${e}. 👋`,
     encantado: "I tant, t'ajudem.",
     obra: 'Què vols reformar: bany, cuina, tota la casa o una altra cosa?',
+    nombre: 'Com et dius?',
+    encantadoDe: (n) => `Encantat, ${n}.`,
     pueblo: 'A quin poble és?',
     medidas: 'Saps les mides aproximades? Si no, cap problema.',
     medidasSi: "Digue'm, quant fa de llarg i d'ample, més o menys?",
@@ -201,12 +205,24 @@ function buscarNombre(original) {
   return mayus(m[1].toLowerCase());
 }
 
+/** Respuesta a "¿Cómo te llamas?": "Marta", "Marta López", "soy la Marta", "Marta, de Calella". */
+function nombreContestado(original) {
+  const limpio = original.replace(/\s+/g, ' ').trim()
+    .replace(/^(?:(?:hola|si|sí|vale|ok|claro|pues|bueno|buenas)[,.!]*\s+)*/i, '')
+    .replace(/^(?:me llamo|mi nombre es|yo soy|soy|em dic|soc|jo soc|es|és)\s+/i, '').replace(/^(?:el|la|en)\s+/i, '');
+  const palabras = limpio.split(/[,.!\n]| (?:y|i|de|del|quiero|vull|para|per) /i)[0].trim().split(' ');
+  if (palabras.length > 3 || !palabras.every((p) => /^[a-zà-ÿ'·-]{2,}$/i.test(p))) return null;
+  if (/^(no|si|hola|vale|ok|claro|bano|cocina|casa|reforma|para|luego|prefiero|gracias|que|cuanto|cuando|de|en)$/.test(llano(palabras[0]))) return null;
+  return palabras.map((p) => mayus(p.toLowerCase())).join(' ');
+}
+
 const nueva = (lang) => ({ lang, d: { fotos: 0 }, preguntado: null, saludado: false, fin: false, intentos: {} });
 const sesiones = new Map();
 
 function siguiente(s) {
   const d = s.d;
   if (!d.obra) return 'obra';
+  if (!d.nombre && !d.nombreNo) return 'nombre';
   if (!d.pueblo) return 'pueblo';
   if (!d.medidas) return 'medidas';
   if (d.m && !d.m.area && !d.ladoNo && Boolean(d.m.largo) !== Boolean(d.m.ancho)) return d.m.largo ? 'ancho' : 'largo';
@@ -245,6 +261,11 @@ function responder(clave, mensajes, empresa) {
 
   // Datos
   d.nombre = d.nombre || buscarNombre(original);
+  if (pre === 'nombre' && t) {
+    if (!/\?/.test(original)) d.nombre = nombreContestado(original) || d.nombre;
+    if (d.nombre) partes.push(L.encantadoDe(d.nombre));
+    else if (/^(no|prefiero no)\b/.test(t) || s.intentos.nombre >= 2) { d.nombreNo = true; partes.push(L.nopasa); }
+  }
   if (!d.obra && t) {
     const sinCiudad = t.replace(/\b(en|a|de) terrassa\b/g, '');
     const hall = OBRAS.filter(([re]) => re.test(sinCiudad));
@@ -278,7 +299,7 @@ function responder(clave, mensajes, empresa) {
   let otraPregunta = null;
   if (pre === 'referencia' && nFotos && !d.referencia) d.referencia = textos.length ? original.replace(/\s+/g, ' ').slice(0, 200) : L.refFoto;
   const negativa = /\b(no|ni idea|luego|despues|mas tarde|ahora no|despres|mes tard|manana|dema)\b/.test(t);
-  let entendido = apuntado.length > 0 || dudas.length > 0 || nFotos > 0 || !s.saludado || /\b(reforma|obra|hola|buenas|bon dia|vale|ok|si)/.test(t);
+  let entendido = partes.length > 0 || apuntado.length > 0 || dudas.length > 0 || nFotos > 0 || !s.saludado || /\b(reforma|obra|hola|buenas|bon dia|vale|ok|si)/.test(t);
   if (t && !dudas.length) {
     const corta = t.split(' ').length <= 8 && !/\b(pero|algo|estilo|estil|como|com)\b/.test(t);
     if (pre === 'medidas' && !d.medidas && negativa) { d.medidas = L.nose; partes.push(L.nopasa); entendido = true; }

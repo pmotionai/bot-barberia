@@ -33,7 +33,7 @@ const mayus = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const T = {
   es: {
-    hola: (e, n) => `¡Hola${n ? `, ${n}` : ''}! Soy el asistente de ${e}. 👋`,
+    hola: (e, n) => `¡Hola${n ? `, ${n}` : ''}! Soy el asistente automático de ${e}. 👋`,
     encantado: 'Claro que sí, te ayudamos.',
     obra: '¿Qué quieres reformar: baño, cocina, la casa entera u otra cosa?',
     nombre: '¿Cómo te llamas?',
@@ -66,7 +66,7 @@ const T = {
     reinicio: 'Conversación borrada. Escribe «hola» para empezar de nuevo.',
   },
   ca: {
-    hola: (e, n) => `Hola${n ? `, ${n}` : ''}! Soc l'assistent de ${e}. 👋`,
+    hola: (e, n) => `Hola${n ? `, ${n}` : ''}! Soc l'assistent automàtic de ${e}. 👋`,
     encantado: "I tant, t'ajudem.",
     obra: 'Què vols reformar: bany, cuina, tota la casa o una altra cosa?',
     nombre: 'Com et dius?',
